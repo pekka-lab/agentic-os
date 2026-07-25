@@ -110,6 +110,8 @@ function renderSkeleton(count = 3) {
 }
 
 const PAGE_TITLES = {
+  'quick-start': { title: 'Nolan Quick Start', breadcrumb: 'Personal launchpad' },
+  'drip-system': { title: 'Drip System', breadcrumb: 'Paperclip control plane' },
   dashboard: { title: 'Dashboard', breadcrumb: 'Overview' },
   skills: { title: 'Skills Hub', breadcrumb: 'Browse & execute skills' },
   memory: { title: 'Memory', breadcrumb: 'Shared brain context' },
@@ -122,7 +124,7 @@ const PAGE_TITLES = {
   standards: { title: 'Standards', breadcrumb: 'Project conventions' },
   settings: { title: 'Settings', breadcrumb: 'Configuration' },
   'setup-wizard': { title: 'Setup Wizard', breadcrumb: 'Guided configuration' },
-  chat: { title: 'AI Chat', breadcrumb: 'Multi-agent terminal' },
+  chat: { title: 'AI Chat', breadcrumb: 'Hermes-first terminal' },
   errors: { title: 'Error Dashboard', breadcrumb: 'System errors & circuit breaker' },
   kanban: { title: 'Kanban Board', breadcrumb: 'Multi-agent task management' },
   goals: { title: 'Goals', breadcrumb: 'Project targets and progress' },

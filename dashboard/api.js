@@ -27,6 +27,7 @@ const api = {
     return r.json();
   },
   getStatus: () => api.get('/api/status'),
+  getDripStatus: () => api.get('/api/drip/status'),
   getBrain: () => api.get('/api/brain'),
   getBrainFile: (name) => api.get(`/api/brain/${encodeURIComponent(name)}`),
   updateBrainFile: (name, content) => api.put(`/api/brain/${encodeURIComponent(name)}`, { content }),

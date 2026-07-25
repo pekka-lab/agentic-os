@@ -51,7 +51,7 @@ async function renderWizardStep() {
       wc.innerHTML = `
         <div style="text-align:center;padding:12px 0">
           <div style="font-size:48px;margin-bottom:16px">⬡</div>
-          <p style="font-size:14px;color:var(--text-secondary);line-height:1.6">Agentic OS coordinates <strong>opencode</strong>, <strong>Hermes Agent</strong>, and <strong>Gemini CLI</strong> into a unified multi-agent orchestration platform. This wizard will help you get everything configured.</p>
+          <p style="font-size:14px;color:var(--text-secondary);line-height:1.6">Agentic OS is configured for <strong>Hermes Agent</strong> as the default operator and <strong>OpenCode</strong> for code/dev work. Gemini is disabled by preference.</p>
         </div>
       `;
       break;
@@ -69,7 +69,7 @@ async function renderWizardStep() {
               return `<div class="agent-card">
                 <div class="agent-dot ${safeStatus}" style="width:14px;height:14px"></div>
                 <div>
-                  <div style="font-weight:600;font-size:14px">${escapeHtml(a.name)}</div>
+                  <div style="font-weight:600;font-size:14px">${escapeHtml(a.name === 'opencode' ? 'OpenCode' : a.name)}</div>
                   <div style="font-size:12px;color:${sc.text}">${escapeHtml(a.status)}</div>
                 </div>
               </div>`;
@@ -87,9 +87,8 @@ async function renderWizardStep() {
         <div class="form-group">
           <label class="form-label">Default Agent for Unknown Tasks</label>
           <select id="wizDefault" class="form-select">
-            <option value="opencode">opencode — Best for code/DevOps</option>
-            <option value="hermes">Hermes — Best for memory/scheduling</option>
-            <option value="gemini">Gemini CLI — Best for research</option>
+            <option value="hermes">Hermes — Default: planning/memory/scheduling/research</option>
+            <option value="opencode">OpenCode — Code/DevOps/file work</option>
           </select>
         </div>
         <div class="form-group">

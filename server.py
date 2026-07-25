@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
 Agentic OS — FastAPI Backend
-Multi-agent orchestration server for opencode, Hermes, Gemini CLI
+Local orchestration server for Hermes Agent + OpenCode
 """
 import argparse
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import tarfile
 import time
@@ -15,6 +16,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+from urllib.error import URLError, HTTPError
+from urllib.request import Request, urlopen
 
 from contextlib import asynccontextmanager
 
@@ -196,17 +199,113 @@ def check_agent(name: str) -> dict:
         status = "offline"
     return {"name": name, "status": status}
 
+AGENT_NAMES = ["opencode", "hermes"]
+
 # ─── Routes: Status ───────────────────────────────────────────────
 
 @app.get("/api/status")
 def get_status():
-    agents = [check_agent(a) for a in ["opencode", "hermes", "gemini"]]
-    skills = list_dir(BASE_DIR / "skills")
+    agents = [check_agent(a) for a in AGENT_NAMES]
+    skills_dir = BASE_DIR / "skills"
+    skills = [p for p in skills_dir.iterdir() if p.is_dir() and not p.name.startswith("_")] if skills_dir.exists() else []
     return {
         "status": "healthy",
         "agents": agents,
         "skills_count": len(skills),
         "uptime": time.time(),
+    }
+
+# ─── Routes: Drip / Paperclip Control Plane ───────────────────────
+
+DRIP_COMPANY_ID = "df948710-2ff9-4d1f-821f-f59550cb4fcf"
+PAPERCLIP_BASE_URL = "http://127.0.0.1:3100"
+DRIP_FRONTEND_URL = "http://127.0.0.1:3001"
+DRIP_BACKEND_URL = "http://127.0.0.1:8001"
+
+
+def port_open(host: str, port: int, timeout: float = 0.6) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def http_json(url: str, timeout: float = 3.0):
+    try:
+        req = Request(url, headers={"Accept": "application/json"})
+        with urlopen(req, timeout=timeout) as r:
+            raw = r.read(2_000_000).decode("utf-8", errors="replace")
+            return {"ok": 200 <= r.status < 400, "status": r.status, "data": json.loads(raw) if raw else None}
+    except HTTPError as e:
+        return {"ok": False, "status": e.code, "error": str(e)}
+    except (URLError, TimeoutError, json.JSONDecodeError, OSError) as e:
+        return {"ok": False, "status": None, "error": str(e)}
+
+
+def http_probe(url: str, timeout: float = 3.0) -> dict:
+    try:
+        req = Request(url, headers={"Accept": "text/html,application/json"})
+        with urlopen(req, timeout=timeout) as r:
+            raw = r.read(250_000).decode("utf-8", errors="replace")
+            title = ""
+            m = re.search(r"<title[^>]*>(.*?)</title>", raw, re.I | re.S)
+            if m:
+                title = re.sub(r"\s+", " ", m.group(1)).strip()
+            return {"ok": 200 <= r.status < 400, "http_status": r.status, "bytes": len(raw), "title": title}
+    except HTTPError as e:
+        return {"ok": False, "http_status": e.code, "error": str(e)}
+    except (URLError, TimeoutError, OSError) as e:
+        return {"ok": False, "http_status": None, "error": str(e)}
+
+
+@app.get("/api/drip/status")
+def drip_status():
+    """Aggregate local Drip/Paperclip status for the 8080 dashboard."""
+    health = http_json(f"{PAPERCLIP_BASE_URL}/api/health")
+    companies = http_json(f"{PAPERCLIP_BASE_URL}/api/companies")
+    company_id = DRIP_COMPANY_ID
+    if companies.get("ok") and isinstance(companies.get("data"), list):
+        drip_company = next((c for c in companies["data"] if c.get("name", "").lower() == "drip"), None)
+        if drip_company and drip_company.get("id"):
+            company_id = drip_company["id"]
+
+    def pc(path: str):
+        res = http_json(f"{PAPERCLIP_BASE_URL}{path}")
+        return res.get("data") if res.get("ok") else []
+
+    dashboard = pc(f"/api/companies/{company_id}/dashboard")
+    agents = pc(f"/api/companies/{company_id}/agents")
+    issues = pc(f"/api/companies/{company_id}/issues?status=backlog,todo,in_progress,in_review,blocked&limit=12")
+    approvals = pc(f"/api/companies/{company_id}/approvals")
+    activity = pc(f"/api/companies/{company_id}/activity?limit=8")
+    live_runs = pc(f"/api/companies/{company_id}/live-runs")
+    heartbeat_runs = pc(f"/api/companies/{company_id}/heartbeat-runs?limit=5")
+
+    return {
+        "updated": get_timestamp(),
+        "ports": {
+            "agentic_os_8080": port_open("127.0.0.1", 8080),
+            "paperclip_3100": port_open("127.0.0.1", 3100),
+            "drip_frontend_3001": port_open("127.0.0.1", 3001),
+            "drip_backend_8001": port_open("127.0.0.1", 8001),
+        },
+        "paperclip": {
+            "ok": bool(health.get("ok")),
+            "base_url": PAPERCLIP_BASE_URL,
+            "company_id": company_id,
+            "health": health.get("data") if health.get("ok") else None,
+            "error": health.get("error"),
+            "dashboard": dashboard if isinstance(dashboard, dict) else {},
+            "agents": agents if isinstance(agents, list) else [],
+            "issues": issues if isinstance(issues, list) else [],
+            "approvals": approvals if isinstance(approvals, list) else [],
+            "activity": activity if isinstance(activity, list) else [],
+            "live_runs": live_runs if isinstance(live_runs, list) else [],
+            "heartbeat_runs": heartbeat_runs if isinstance(heartbeat_runs, list) else [],
+        },
+        "drip_app": {**http_probe(DRIP_FRONTEND_URL), "url": DRIP_FRONTEND_URL},
+        "drip_backend": {**http_probe(f"{DRIP_BACKEND_URL}/health"), "url": DRIP_BACKEND_URL, "port_open": port_open("127.0.0.1", 8001)},
     }
 
 # ─── Routes: Brain ────────────────────────────────────────────────
@@ -305,14 +404,15 @@ def run_skill(name: str, req: Optional[SkillRunRequest] = None):
         if any(k in name for k in devops_keywords):
             agent_choice = "opencode"
         elif any(k in name for k in research_keywords):
-            agent_choice = "gemini"
+            # Gemini is disabled in this local setup; route research/analysis to Hermes.
+            agent_choice = "hermes"
         else:
             # Check SKILL.md for explicit agent assignment
             for line in skill_md.split('\n'):
                 line = line.strip()
                 if "Primary:" in line:
                     candidate = line.split(":")[-1].strip().lower()
-                    if candidate in ("opencode", "hermes", "gemini"):
+                    if candidate in ("opencode", "hermes"):
                         agent_choice = candidate
                         break
             if agent_choice == "auto":
@@ -723,7 +823,7 @@ def get_circuit_breaker():
 @app.post("/api/circuit-breaker/trip")
 def trip_circuit_breaker(data: dict):
     agent = data.get("agent", "")
-    if agent not in ["opencode", "hermes", "gemini"]:
+    if agent not in AGENT_NAMES:
         raise HTTPException(400, "Invalid agent")
     state = _get_circuit_state()
     if agent not in state["agents"]:
@@ -740,7 +840,7 @@ def trip_circuit_breaker(data: dict):
 @app.post("/api/circuit-breaker/reset")
 def reset_circuit_breaker(data: dict):
     agent = data.get("agent", "")
-    if agent not in ["opencode", "hermes", "gemini"]:
+    if agent not in AGENT_NAMES:
         raise HTTPException(400, "Invalid agent")
     state = _get_circuit_state()
     state["agents"][agent] = {"state": "closed", "failures": 0, "opened_at": None}
@@ -850,7 +950,11 @@ def execute_agent(agent: str, message: str) -> str:
 
         elif agent == "hermes":
             try:
-                code, out, err = run_cli(["hermes", "chat", "-q", message], timeout=180)
+                # Force classic CLI mode because Agentic OS launches Hermes from
+                # a non-interactive web-server process. If the user's Hermes
+                # default display is TUI, `hermes chat -q ...` exits with
+                # "hermes-tui: no TTY" unless --cli is explicit.
+                code, out, err = run_cli(["hermes", "chat", "-q", message, "--cli", "-Q"], timeout=180)
             except subprocess.TimeoutExpired:
                 return f"⏱ Hermes timed out.\n\nThe model took too long to respond. Try a shorter query or check your OpenRouter rate limits.\n\n**Message:** {message[:100]}"
             if code == 0:
@@ -897,8 +1001,8 @@ def execute_agent(agent: str, message: str) -> str:
 @app.post("/api/chat")
 def chat(req: ChatRequest):
     agent = req.agent.lower().strip()
-    if agent not in ["opencode", "hermes", "gemini"]:
-        raise HTTPException(400, "Agent must be one of: opencode, hermes, gemini")
+    if agent not in AGENT_NAMES:
+        raise HTTPException(400, "Agent must be one of: opencode, hermes")
     message = (req.message or "").strip()
     if not message:
         raise HTTPException(400, "Message cannot be empty")
@@ -1332,7 +1436,7 @@ def search_journal(q: str = Query("")):
 def get_agent_health():
     try:
         agents = []
-        for name in ["opencode", "hermes", "gemini"]:
+        for name in AGENT_NAMES:
             info = check_agent(name)
             info["uptime"] = 0
             info["success_rate"] = 100
@@ -1345,7 +1449,7 @@ def get_agent_health():
 @app.get("/api/agents/{name}/stats")
 def get_agent_stats(name: str):
     try:
-        if name not in ["opencode", "hermes", "gemini"]:
+        if name not in AGENT_NAMES:
             raise HTTPException(400, "Invalid agent")
         info = check_agent(name)
         return {
@@ -1366,7 +1470,7 @@ def get_agent_stats(name: str):
 def refresh_agent_health():
     try:
         agents = []
-        for name in ["opencode", "hermes", "gemini"]:
+        for name in AGENT_NAMES:
             info = check_agent(name)
             agents.append(info)
         append_audit({"action": "agent_health_refreshed"})
@@ -1378,8 +1482,7 @@ def refresh_agent_health():
 
 ROUTER_RULES = {
     "opencode": ["code", "devops", "deploy", "git", "file", "terraform", "docker", "test", "build", "infra", "script"],
-    "hermes": ["memory", "schedule", "channel", "skill", "cron", "reminder", "brain", "plugin", "backup"],
-    "gemini": ["research", "analyze", "search", "compare", "explain", "study", "learn", "document", "report", "review"],
+    "hermes": ["memory", "schedule", "channel", "skill", "cron", "reminder", "brain", "plugin", "backup", "research", "analyze", "search", "compare", "explain", "study", "learn", "document", "report", "review", "plan"],
 }
 
 @app.post("/api/router/suggest")
@@ -1398,13 +1501,13 @@ def router_suggest(data: RouterSuggest):
             "task": data.task,
         }
     except Exception as e:
-        return {"suggested_agent": "opencode", "confidence": "low", "error": str(e)}
+        return {"suggested_agent": "hermes", "confidence": "low", "error": str(e)}
 
 @app.post("/api/router/route")
 def router_route(data: RouterRoute):
     try:
         agent = data.agent.lower()
-        if agent not in ["opencode", "hermes", "gemini"]:
+        if agent not in AGENT_NAMES:
             return {"status": "error", "message": f"Invalid agent: {agent}"}
         append_audit({"action": "task_routed", "agent": agent, "task_preview": data.task[:50]})
         return {

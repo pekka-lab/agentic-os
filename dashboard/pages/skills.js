@@ -156,10 +156,8 @@ async function quickRunSkill(encodedName) {
     <div class="form-group">
       <label class="form-label">Agent</label>
       <select id="qrsAgent" class="form-select">
-        <option value="auto">Auto-detect</option>
-        <option value="opencode">opencode</option>
-        <option value="hermes">Hermes</option>
-        <option value="gemini">Gemini CLI</option>
+        <option value="hermes">Hermes (default)</option>
+        <option value="opencode">OpenCode (code/dev)</option>
       </select>
     </div>
     <div id="skillResult" style="display:none"></div>

@@ -120,8 +120,8 @@ async function loadCircuitBreaker() {
       container.innerHTML = '<div style="grid-column:1/-1"><div class="empty-state" style="padding:20px"><div class="empty-state-icon">🔌</div><div class="empty-state-title">No circuit breaker data</div></div></div>';
       return;
     }
-    const agentIcons = { opencode: '🔧', hermes: '⚡', gemini: '🧠' };
-    container.innerHTML = agentNames.map(a => {
+    const agentIcons = { opencode: '🔧', hermes: '⚡' };
+    container.innerHTML = agentNames.filter(a => a !== 'gemini').map(a => {
       const cb = agents[a] || {};
       const isOpen = cb.state === 'open';
       return `
@@ -129,7 +129,7 @@ async function loadCircuitBreaker() {
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
             <span style="font-size:20px">${agentIcons[a] || '🤖'}</span>
             <div>
-              <div style="font-weight:600;text-transform:capitalize">${escapeHtml(a)}</div>
+              <div style="font-weight:600;text-transform:capitalize">${escapeHtml(a === 'opencode' ? 'OpenCode' : a)}</div>
               <div style="font-size:12px;color:${isOpen ? 'var(--red)' : 'var(--green)'}">${cb.state || 'closed'}</div>
             </div>
           </div>

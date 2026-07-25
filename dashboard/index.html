@@ -19,7 +19,7 @@
   <div id="topLoadingBar"></div>
   <nav id="sidebar" class="sidebar">
     <div class="sidebar-header">
-      <div class="logo" onclick="navigate('dashboard')" style="cursor:pointer" title="Go to Dashboard">
+      <div class="logo" onclick="navigate('quick-start')" style="cursor:pointer" title="Go to Quick Start">
         <svg class="logo-svg" viewBox="0 0 36 36" width="36" height="36">
           <defs><linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6c5ce7"/><stop offset="100%" stop-color="#fd79a8"/></linearGradient></defs>
           <rect x="2" y="2" width="32" height="32" rx="10" fill="url(#lg)" opacity="0.15"/>
@@ -37,8 +37,10 @@
     </div>
     <div class="sidebar-nav">
       <div class="sidebar-section"><div class="sidebar-section-label">Primary</div></div>
+      <a href="#quick-start" class="nav-item active" data-page="quick-start"><span class="nav-icon">🚀</span><span class="nav-label">Nolan Start</span></a>
+      <a href="#drip-system" class="nav-item" data-page="drip-system"><span class="nav-icon">💧</span><span class="nav-label">Drip System</span></a>
       <a href="#chat" class="nav-item" data-page="chat"><span class="nav-icon">💬</span><span class="nav-label">AI Chat</span></a>
-      <a href="#dashboard" class="nav-item active" data-page="dashboard"><span class="nav-icon">◉</span><span class="nav-label">Dashboard</span></a>
+      <a href="#dashboard" class="nav-item" data-page="dashboard"><span class="nav-icon">◉</span><span class="nav-label">Dashboard</span></a>
       <div class="sidebar-section"><div class="sidebar-section-label">Agents</div></div>
       <a href="#skills" class="nav-item" data-page="skills"><span class="nav-icon">⚡</span><span class="nav-label">Skills</span><span class="nav-badge" id="skillCount">0</span></a>
       <a href="#memory" class="nav-item" data-page="memory"><span class="nav-icon">🧠</span><span class="nav-label">Memory</span></a>
@@ -96,10 +98,10 @@
 
   <nav id="bottomNav" class="bottom-nav">
     <a href="#chat" class="bottom-nav-item" data-page="chat"><span class="bottom-nav-icon">💬</span><span class="bottom-nav-label">Chat</span></a>
-    <a href="#dashboard" class="bottom-nav-item" data-page="dashboard"><span class="bottom-nav-icon">◉</span><span class="bottom-nav-label">Home</span></a>
+    <a href="#quick-start" class="bottom-nav-item" data-page="quick-start"><span class="bottom-nav-icon">🚀</span><span class="bottom-nav-label">Start</span></a>
+    <a href="#drip-system" class="bottom-nav-item" data-page="drip-system"><span class="bottom-nav-icon">💧</span><span class="bottom-nav-label">Drip</span></a>
     <a href="#skills" class="bottom-nav-item" data-page="skills"><span class="bottom-nav-icon">⚡</span><span class="bottom-nav-label">Skills</span></a>
     <a href="#kanban" class="bottom-nav-item" data-page="kanban"><span class="bottom-nav-icon">📌</span><span class="bottom-nav-label">Board</span></a>
-    <a href="#errors" class="bottom-nav-item" data-page="errors"><span class="bottom-nav-icon">⚠</span><span class="bottom-nav-label">Errors</span></a>
   </nav>
 
   <script src="utils.js"></script>

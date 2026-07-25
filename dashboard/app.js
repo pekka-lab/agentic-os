@@ -25,16 +25,18 @@ function loadScript(src) {
 }
 
 async function navigate(page) {
-  const hash = page || window.location.hash.slice(1) || 'dashboard';
-  if (!hash) { window.location.hash = 'dashboard'; return; }
+  const hash = page || window.location.hash.slice(1) || 'quick-start';
+  if (!hash) { window.location.hash = 'quick-start'; return; }
+  if (page && window.location.hash.slice(1) !== hash) {
+    history.pushState(null, '', `#${hash}`);
+  }
 
   // Show loading bar
   const bar = document.getElementById('topLoadingBar');
   if (bar) { bar.classList.add('active'); bar.style.width = '30%'; }
 
   document.querySelectorAll('.nav-item, .bottom-nav-item').forEach(el => el.classList.remove('active'));
-  const navItem = document.querySelector(`[data-page="${hash}"]`);
-  if (navItem) navItem.classList.add('active');
+  document.querySelectorAll(`[data-page="${hash}"]`).forEach(el => el.classList.add('active'));
 
   const info = PAGE_TITLES[hash] || { title: 'Unknown', breadcrumb: '' };
   document.getElementById('pageTitle').textContent = info.title;
@@ -72,12 +74,14 @@ async function updateAgentStatus() {
     const online = agents.filter(a => a.status === 'online').length;
     const total = agents.length;
     const dot = bar.querySelector('.agent-dot');
-    if (online === total) { dot.className = 'agent-dot online'; bar.querySelector('span').textContent = 'All agents online'; }
+    if (online === total) { dot.className = 'agent-dot online'; bar.querySelector('span').textContent = 'Hermes + OpenCode online'; }
     else if (online > 0) { dot.className = 'agent-dot warning'; bar.querySelector('span').textContent = `${online}/${total} online`; }
     else { dot.className = 'agent-dot offline'; bar.querySelector('span').textContent = 'All agents offline'; }
 
     const badge = document.getElementById('skillCount');
     if (badge && status.skills_count !== undefined) badge.textContent = status.skills_count;
+    const healthBadge = document.getElementById('agentHealthCount');
+    if (healthBadge) healthBadge.textContent = online;
   } catch {
     const bar = document.getElementById('agentStatusBar');
     if (bar) { bar.querySelector('.agent-dot').className = 'agent-dot offline'; bar.querySelector('span').textContent = 'Disconnected'; }
@@ -87,7 +91,7 @@ async function updateAgentStatus() {
 window.addEventListener('hashchange', () => navigate());
 window.addEventListener('DOMContentLoaded', () => {
   loadTheme();
-  navigate(window.location.hash.slice(1) || 'dashboard');
+  navigate(window.location.hash.slice(1) || 'quick-start');
   updateAgentStatus();
   setInterval(updateAgentStatus, 15000);
 });
